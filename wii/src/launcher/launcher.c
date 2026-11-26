@@ -1,6 +1,7 @@
 /* The launcher (main.c's nk_wii_launcher): the screens before the game.
  * Play (your own town, as the PC port starts it), Online (the lobby browser:
- * wii/src/launcher/ui_online.c), Settings, Exit. On the first frames the game
+ * wii/src/launcher/ui_online.c), Settings, Check for updates
+ * (wii/src/launcher/ui_update.c), Exit. On the first frames the game
  * shows, the launcher's frame buffers (at the top of the game's arena) are
  * cleared with the rest of it. */
 
@@ -20,6 +21,7 @@ const char* nk_wii_disc_path(void);
 int ui_online(void);
 int ui_online_autotest(void);
 #define HAVE_ONLINE 1
+#include "nk_update.h"
 #else
 #define HAVE_ONLINE 0
 static int ui_online(void)
@@ -155,7 +157,17 @@ void ui_settings(void)
 
 /* ---- the main screen ------------------------------------------------------- */
 
-enum { ITEM_PLAY, ITEM_ONLINE, ITEM_SETTINGS, ITEM_EXIT, ITEM_COUNT };
+enum { ITEM_PLAY, ITEM_ONLINE, ITEM_SETTINGS, ITEM_UPDATE, ITEM_EXIT, ITEM_COUNT };
+
+/* Before the game or Online: a Check for updates still running is let finish
+ * (up to 8 s), since the network's own thread must then be the only one
+ * calling IOS (wii/src/net/nk_tcp.h) */
+static void update_wait(void)
+{
+#ifdef NOOKERY_WII_NET
+    nk_update_wait(8000);
+#endif
+}
 
 static const char* main_detail(int item, void* user)
 {
@@ -165,6 +177,8 @@ static const char* main_detail(int item, void* user)
         return "Your town";
     case ITEM_ONLINE:
         return HAVE_ONLINE ? "Lobbies" : "Not in this build";
+    case ITEM_UPDATE:
+        return HAVE_ONLINE ? "You have " NK_VERSION : "Not in this build";
     default:
         return NULL;
     }
@@ -172,7 +186,7 @@ static const char* main_detail(int item, void* user)
 
 void nk_wii_launcher(void)
 {
-    static const char* const items[ITEM_COUNT] = {"Play", "Online", "Settings", "Exit"};
+    static const char* const items[ITEM_COUNT] = {"Play", "Online", "Settings", "Check for updates", "Exit"};
     int cursor = 0;
 #ifdef NOOKERY_WII_NET
     if (ui_online_autotest()) {
@@ -192,8 +206,8 @@ void nk_wii_launcher(void)
             const char* disc = nk_wii_disc_path();
             char line[200];
             snprintf(line, sizeof(line), "Game: %s", disc != NULL ? disc : "(none)");
-            gfx_text(&font_small, ui_left() + 42, 330, UI_GREY, line);
-            gfx_text(&font_small, ui_left() + 42, 352, UI_GREY,
+            gfx_text(&font_small, ui_left() + 42, 374, UI_GREY, line);
+            gfx_text(&font_small, ui_left() + 42, 396, UI_GREY,
                      "Saves: sd:/apps/nookery/card_a (your town), card_b (towns to visit)");
         }
         ui_footer("A: Choose    HOME: Exit    (hold Z at start to skip this screen)");
@@ -203,13 +217,20 @@ void nk_wii_launcher(void)
             nk_wii_exit();
         }
         if (chosen == ITEM_PLAY) {
+            update_wait();
             break;
         }
         if (chosen == ITEM_SETTINGS) {
             ui_settings();
         }
-        if (chosen == ITEM_ONLINE && HAVE_ONLINE && ui_online()) {
-            break;
+        if (chosen == ITEM_UPDATE) {
+            ui_check_for_updates();
+        }
+        if (chosen == ITEM_ONLINE && HAVE_ONLINE) {
+            update_wait();
+            if (ui_online()) {
+                break;
+            }
         }
     }
     gfx_shutdown();

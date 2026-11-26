@@ -6,7 +6,10 @@
 #include "gfx.h"
 #include "input.h"
 
-#define NK_VERSION "0.1.0"
+/* NK_VERSION: the release's version, wii/release/apps/nookery/meta.xml's (wii/cmake/Wii.cmake) */
+#ifndef NK_VERSION
+#error "NK_VERSION is not defined (wii/cmake/Wii.cmake reads it from meta.xml)"
+#endif
 
 /* The look: an evening in town */
 #define UI_BG_TOP 0x123A2E
@@ -42,6 +45,9 @@ int ui_menu(const char* const* items, int count, int* cursor, int top, UiDetailF
 int ui_menu_rows(const char* const* items, int count, int* cursor, int top, int pitch, UiDetailFn detail,
                  void* user, unsigned int pressed);
 
+/* Text wrapped to `width` from (x, y) (x in the canvas); returns the y after it */
+int ui_wrapped(const Font* f, int x, int y, int width, unsigned int rgb, const char* text);
+
 /* A message until A or B; returns 1 for A */
 int ui_message(const char* heading, const char* text, const char* hints);
 
@@ -51,5 +57,8 @@ int ui_keyboard(const char* heading, const char* prompt, char* buf, int size, in
 
 /* The screens */
 void ui_settings(void);
+/* The main menu's Check for updates (ui_update.c): returns only when no update
+ * was installed (after one, the program exits) */
+void ui_check_for_updates(void);
 
 #endif

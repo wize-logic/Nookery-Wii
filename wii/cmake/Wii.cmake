@@ -47,7 +47,18 @@ add_compile_options(-fno-asynchronous-unwind-tables -fno-unwind-tables)
 # repository's root, not by where it is on the builder's computer
 add_compile_options(-ffile-prefix-map=${NK_ROOT}/=)
 
-option(NOOKERY_WII_NET "Build the online play (lobbies, P2P sessions)" ON)
+option(NOOKERY_WII_NET "Build the online play (lobbies, P2P sessions) and Check for updates" ON)
+
+# The release's version, in one place: the Homebrew Channel's meta.xml. The launcher shows it, and Check for
+# updates compares GitHub's latest release with it.
+file(READ "${NK_WII}/release/apps/nookery/meta.xml" _nk_meta)
+if(NOT _nk_meta MATCHES "<version>([0-9][0-9A-Za-z.+-]*)</version>")
+    message(FATAL_ERROR "no <version> in wii/release/apps/nookery/meta.xml")
+endif()
+set(NK_VERSION "${CMAKE_MATCH_1}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${NK_WII}/release/apps/nookery/meta.xml")
+add_compile_definitions(NK_VERSION="${NK_VERSION}")
+message(STATUS "Nookery for the Wii ${NK_VERSION}")
 
 # =============================================================================
 # What every game and SDK source is compiled with
@@ -301,7 +312,18 @@ if(NOOKERY_WII_NET)
     target_compile_options(nk_net PRIVATE -std=gnu17 -O2 -g -Wall -Wno-unused-function)
     file(GLOB NK_ENET_SRC CONFIGURE_DEPENDS "${NK_WII}/src/net/enet/*.c")
     set_source_files_properties(${NK_ENET_SRC} PROPERTIES COMPILE_OPTIONS "-w")
-    target_link_libraries(nk_net PRIVATE wiilib::platform)
+    # Check for updates (nk_update.c): zlib's headers for the release zip, and BearSSL (wii/lib/bearssl, MIT)
+    # for the TLS to GitHub (nk_tls.c), without the parts that need an operating system (time, /dev/urandom)
+    # or another CPU: the port gives it the time and its seed (nk_entropy.c)
+    target_include_directories(nk_net PRIVATE ${DEVKITPRO}/portlibs/ppc/include)
+    file(GLOB_RECURSE _nk_bearssl_sources CONFIGURE_DEPENDS "${NK_WII}/lib/bearssl/src/*.c")
+    add_library(nk_bearssl STATIC ${_nk_bearssl_sources})
+    target_include_directories(nk_bearssl PUBLIC ${NK_WII}/lib/bearssl/inc PRIVATE ${NK_WII}/lib/bearssl/src)
+    target_compile_definitions(nk_bearssl PRIVATE BR_USE_URANDOM=0 BR_USE_UNIX_TIME=0 BR_USE_WIN32_RAND=0
+        BR_USE_WIN32_TIME=0 BR_RDRAND=0 BR_POWER8=0 BR_AES_X86NI=0 BR_SSE2=0 BR_INT128=0 BR_UMUL128=0)
+    target_compile_options(nk_bearssl PRIVATE -O2 -ffunction-sections -fdata-sections -w)
+    target_link_libraries(nk_net PRIVATE wiilib::platform nk_bearssl)
+    list(APPEND _nk_libs nk_bearssl)
     # The game's side (wii/src/netgame): the game's headers
     file(GLOB NK_NETGAME CONFIGURE_DEPENDS "${NK_WII}/src/netgame/*.c")
     if(NK_NETGAME)

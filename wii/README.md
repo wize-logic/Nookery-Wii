@@ -25,6 +25,18 @@ your own disc image of Animal Crossing for the GameCube (USA, `GAFE01`, revision
 To carry on with a town from Dolphin or the PC port, copy its `.gci` files into `apps/nookery/card_a/`.
 Saves made on the Wii work there too.
 
+### Updating
+
+Choose **Check for updates** in the launcher (the Wii needs its internet connection set up in Wii
+Settings). It asks GitHub for the latest release and, when it's newer than the version you have,
+downloads it and installs it there and then: the zip is checked against the SHA-256 GitHub gives and
+each file against its CRC-32 before anything is written, and `boot.dol` goes last. Only
+`apps/nookery/`'s files from the zip are written, so your settings, saves, disc image and your own
+`lobby_servers.txt` stay as they are. Then start Nookery again. B leaves the check running in the
+background; Play and Online wait for it (up to 8 seconds) before they start.
+
+You can also update by hand: unzip the new release over the old one, as in step 1.
+
 ## Files on the SD card
 
 Everything is in `sd:/apps/nookery/`. Only the disc image may be on a USB drive instead.
@@ -195,6 +207,7 @@ Test keys in `settings.ini`:
 | `nes_test = N` | Starts NES game N from the town |
 | `travel_test` | 1: takes the train to slot B's town; 2: goes into the player's house and out, again and again (an interior's load and the music's changes, for the diagnostics log) |
 | `net_echo`, `net_title_town`, `net_test_public`, `clock_test_skew` | Online play: yourself as a second player, the title screen as a town, the route between two networks, a clock set off by that many seconds |
+| `update_test_version = X.Y.Z` | Check for updates acts as if this version were running: `0.0.1` installs the latest release (the install's test) |
 | `life_test`, `life_test_topic` | 1: every chat is gossip (about topic N only); 2: villagers' distances and opinions in the log; 3 to 10: town life's tests (activities, animations and props, interruptions, gatherings, speech bubbles, tending the town, visitors, weather and night; `town_test` in `nk_netgame.c`) |
 | `crash_test` | 1: a crash in town; 2: a freeze there; 3: a panic of the game's own (for the reports) |
 | `screenshot_test`, `home_test = N`, `reset_test = N` | A screenshot every 30 s; HOME held from N s on; RESET pressed N s into the game |
@@ -211,9 +224,10 @@ The lobby server has its own test: `python3 wii/server/tests/test_lobby.py`.
 | `wii/cmake/Wii.cmake`, `wii/nookery.ld` | The build (`TARGET_WII` and `ACGC_PORT`), with the game's tables in MEM2 |
 | `wii/include` | Headers that stand in for the SDK's and the PC port's |
 | `wii/lib/wiilib` | Helper libraries over libogc: disc images, files, the log |
+| `wii/lib/bearssl` | BearSSL 0.6, unchanged: the TLS of Check for updates |
 | `wii/src` | The GameCube SDK over libogc: OS, VI, PAD, DVD, CARD, ARAM and AI, and the program's start |
 | `wii/src/launcher` | The launcher |
-| `wii/src/net` | Sockets, ENet, the lobby client and the session |
+| `wii/src/net` | Sockets, ENet, the lobby client and the session; Check for updates (`nk_update.c`, over TLS and HTTPS) |
 | `wii/src/netgame` | Online play in the game: the other players and the shared ground; the test keys |
 | `wii/server` | The lobby server |
 | `wii/toolchain` | The toolchain's lock: devkitPro's image and every file the build uses, by sha256 |
@@ -229,4 +243,5 @@ marks code for any port, `TARGET_PC` and `TARGET_WII` code for one.
 authors; [Aurora](https://github.com/encounter/aurora);
 [ACGC-PC-Multiplayer](https://github.com/vsimochi/ACGC-PC-Multiplayer), the model for online play;
 [devkitPro](https://devkitpro.org/) and libogc; [ENet](http://enet.bespin.org/) (MIT);
+[BearSSL](https://bearssl.org/) (MIT); melee-wii, where Check for updates comes from;
 [fixNES](https://github.com/FIX94/fixNES) (MIT); [DejaVu fonts](https://dejavu-fonts.github.io/).

@@ -148,6 +148,11 @@ static int wrapped(const Font* f, int x, int y, int width, unsigned int rgb, con
     return y;
 }
 
+int ui_wrapped(const Font* f, int x, int y, int width, unsigned int rgb, const char* text)
+{
+    return wrapped(f, x, y, width, rgb, text);
+}
+
 int ui_message(const char* heading, const char* text, const char* hints)
 {
     for (;;) {

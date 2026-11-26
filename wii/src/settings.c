@@ -56,6 +56,9 @@ char g_nk_lobby_server[96] = "";
 char g_nk_lobby_name[32] = "";
 int g_nk_lobby_private = 0;
 int g_nk_lobby_max_players = 4;
+/* A test: Check for updates (net/nk_update.c) acts as if this version were running ("0.0.1": the latest release is
+ * newer, and installs); "" for this build's own */
+char g_nk_update_test_version[16] = "";
 /* A test: the local player shown again as a remote one, beside them */
 int g_nk_net_echo = 0;
 /* A test: the title screen's demo counts as the town (two consoles at the
@@ -122,6 +125,7 @@ static const StrKey s_str_keys[] = {
     {"online_name", g_nk_online_name, sizeof(g_nk_online_name)},
     {"lobby_server", g_nk_lobby_server, sizeof(g_nk_lobby_server)},
     {"lobby_name", g_nk_lobby_name, sizeof(g_nk_lobby_name)},
+    {"update_test_version", g_nk_update_test_version, sizeof(g_nk_update_test_version)},
 };
 
 typedef struct Key {

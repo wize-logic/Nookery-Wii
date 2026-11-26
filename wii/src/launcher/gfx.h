@@ -22,5 +22,7 @@ int gfx_text_width(const Font* f, const char* s);
 int gfx_line_height(const Font* f);
 
 void gfx_present(void);
+/* Waits for the next frame without drawing one (gfx_present converts the whole canvas on the CPU) */
+void gfx_wait_frame(void);
 
 #endif
