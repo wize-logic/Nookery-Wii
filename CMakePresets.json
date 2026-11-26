@@ -194,13 +194,9 @@
       "description": "Wii homebrew build with devkitPPC and libogc",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "toolchainFile": "$env{DEVKITPRO}/cmake/Wii.cmake",
+      "toolchainFile": "${sourceDir}/wii/cmake/toolchain.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
-      },
-      "environment": {
-        "DEVKITPRO": "/opt/devkitpro",
-        "DEVKITPPC": "/opt/devkitpro/devkitPPC"
       }
     }
   ],

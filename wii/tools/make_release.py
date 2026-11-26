@@ -4,7 +4,10 @@ Homebrew Channel's apps/nookery folder) and the lobby server, and beside it the 
 (nookery-wii-vVERSION-BUILD.elf.xz, for wii/tools/crash_report.py; keep it with the release). No game data:
 players put their own disc image on the card.
 
-    wii/tools/make_release.py [--build build/wii] [--out build/release]
+    wii/tools/make_release.py [--build build/wii] [--out build/release] [--allow-unlocked]
+
+It refuses a build whose toolchain is not the locked one (the build folder's toolchain.json, written when it was
+configured: wii/toolchain/README.md) unless --allow-unlocked is given.
 
 The zip unpacks onto the SD card's root:
     apps/nookery/boot.dol, meta.xml, icon.png, lobby_servers.txt
@@ -12,6 +15,7 @@ The zip unpacks onto the SD card's root:
 """
 
 import argparse
+import json
 import re
 import lzma
 import shutil
@@ -26,11 +30,27 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", default=str(ROOT / "build" / "wii"))
     ap.add_argument("--out", default=str(ROOT / "build" / "release"))
+    ap.add_argument("--allow-unlocked", action="store_true",
+                    help="release a build whose toolchain is not wii/toolchain/wii.lock.json's")
     a = ap.parse_args()
     dol = Path(a.build) / "boot.dol"
     if not dol.is_file():
         print(f"{dol} is missing: build first (cmake --build --preset wii)", file=sys.stderr)
         return 1
+    # The toolchain the build was configured with, against the lock (wii/cmake/Wii.cmake writes toolchain.json)
+    tc_path = Path(a.build) / "toolchain.json"
+    tc = json.loads(tc_path.read_text()) if tc_path.is_file() else None
+    if not tc or not tc.get("locked"):
+        why = ("; ".join(tc["problems"]) if tc else
+               f"{tc_path} is missing (configured with NOOKERY_WII_TOOLCHAIN_CHECK=OFF, or before the lock)")
+        if not a.allow_unlocked:
+            print(f"the build's toolchain is not the locked one: {why}\n"
+                  "python3 wii/tools/setup_toolchain.py installs it (wii/toolchain/README.md); configure and build "
+                  "again, or pass --allow-unlocked", file=sys.stderr)
+            return 1
+        print(f"note: releasing with an unlocked toolchain: {why}", file=sys.stderr)
+    else:
+        print(f"toolchain: {tc['release']} ({tc['root']}), as locked")
     meta = ROOT / "wii" / "release" / "apps" / "nookery" / "meta.xml"
     version = re.search(r"<version>([^<]+)</version>", meta.read_text()).group(1)
     out = Path(a.out)

@@ -154,21 +154,23 @@ source lines. It needs the symbols of the build that made the log: `build/wii/no
 
 ## Building
 
-You need devkitPro's `wii-dev` group and `ppc-zlib` (`dkp-pacman -S wii-dev ppc-zlib`; the preset
-expects devkitPro in `/opt/devkitpro`), CMake 3.25 or newer, Ninja and Python 3.10 or newer.
+The toolchain is pinned ([`wii/toolchain/README.md`](toolchain/README.md)): devkitPPC r50 (GCC 16.1.0) and
+libogc 3.1.0, every file by its sha256. `setup_toolchain.py` installs it into `~/devkitpro-nookery`, where the
+preset finds it (or set `DEVKITPRO`). You also need CMake 3.25 or newer, Ninja and Python 3.10 or newer.
 
 ```sh
 git clone https://github.com/wize-logic/Nookery-Wii.git
 cd Nookery-Wii
 git submodule update --init extern/aurora
-cmake --preset wii
+python3 wii/tools/setup_toolchain.py  # the locked devkitPro (Linux, WSL2); toolchain_check.py compares one
+cmake --preset wii                    # says whether the toolchain matches the lock
 cmake --build --preset wii            # build/wii/boot.dol, and nookery.elf with its symbols
 python3 wii/tools/make_release.py     # build/release/nookery-wii-vX.Y.Z.zip
 ```
 
 `make_release.py` also writes the build's symbols beside the zip (`nookery-wii-vX.Y.Z-BUILD.elf.xz`):
 keep them with the release, for crash reports. Commit before building a release, so its build id is
-a commit's.
+a commit's. It refuses a build whose toolchain is not the locked one (`--allow-unlocked` overrides).
 
 The version is `wii/release/apps/nookery/meta.xml`'s. `-DNOOKERY_WII_NET=OFF` builds without online
 play.
@@ -214,7 +216,8 @@ The lobby server has its own test: `python3 wii/server/tests/test_lobby.py`.
 | `wii/src/net` | Sockets, ENet, the lobby client and the session |
 | `wii/src/netgame` | Online play in the game: the other players and the shared ground; the test keys |
 | `wii/server` | The lobby server |
-| `wii/tools` | Scripts for the build, releases, disc images and crash reports |
+| `wii/toolchain` | The toolchain's lock: devkitPro's image and every file the build uses, by sha256 |
+| `wii/tools` | Scripts for the toolchain, the build, releases, disc images and crash reports |
 | `wii/release` | The SD card's files |
 
 The game's own sources (`src/`, `include/`, `libs/dolphin`) are shared with the PC port. `ACGC_PORT`

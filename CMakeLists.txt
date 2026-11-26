@@ -2,8 +2,9 @@ cmake_minimum_required(VERSION 3.25)
 
 # The Wii build (devkitPPC and libogc: cmake --preset wii) has its own
 # description: the game's sources over the SDK's GX and the port's OS (wii/).
-# (The toolchain file names the system only once project() reads it.)
-if (CMAKE_TOOLCHAIN_FILE MATCHES "/Wii\\.cmake$")
+# (The toolchain file names the system only once project() reads it: devkitPro's Wii.cmake, or the preset's
+# wii/cmake/toolchain.cmake, which finds devkitPro and includes it.)
+if (CMAKE_TOOLCHAIN_FILE MATCHES "/Wii\\.cmake$" OR CMAKE_TOOLCHAIN_FILE MATCHES "/wii/cmake/toolchain\\.cmake$")
     project(nookery_wii VERSION 0.1.0 LANGUAGES C CXX ASM)
     include(wii/cmake/Wii.cmake)
     return()

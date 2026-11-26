@@ -40,11 +40,14 @@ See [BUILDING_ANDROID.md](BUILDING_ANDROID.md).
 
 ## Wii
 
-Install devkitPro's `wii-dev` group and `ppc-zlib` (the preset expects devkitPro in `/opt/devkitpro`),
-and Python 3.10 or newer. Of the submodules, only `extern/aurora` is needed.
+The Wii toolchain is pinned: [wii/toolchain/README.md](wii/toolchain/README.md). `setup_toolchain.py`
+installs the locked devkitPro (devkitPPC r50, libogc 3.1.0) into `~/devkitpro-nookery`, where the preset
+finds it. You also need CMake 3.25 or newer, Ninja and Python 3.10 or newer. Of the submodules, only
+`extern/aurora` is needed.
 
 ```sh
 git submodule update --init extern/aurora
+python3 wii/tools/setup_toolchain.py
 cmake --preset wii
 cmake --build --preset wii
 ```

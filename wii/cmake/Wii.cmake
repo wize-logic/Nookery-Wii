@@ -7,6 +7,40 @@ get_filename_component(NK_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
 set(NK_WII "${NK_ROOT}/wii")
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
+# The toolchain against its lock (wii/toolchain/wii.lock.json, wii/toolchain/README.md): every locked file of
+# devkitPro by its sha256, and the host's tools. The result is kept as toolchain.json in the build folder, which
+# wii/tools/make_release.py reads. WARN (the default) reports a difference, ERROR stops the configure, OFF skips it.
+set(NOOKERY_WII_TOOLCHAIN_CHECK "WARN" CACHE STRING "Compare devkitPro with wii/toolchain/wii.lock.json: WARN, ERROR or OFF")
+set_property(CACHE NOOKERY_WII_TOOLCHAIN_CHECK PROPERTY STRINGS WARN ERROR OFF)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${NK_ROOT}/wii/toolchain/wii.lock.json"
+    "${NK_ROOT}/wii/toolchain/devkitpro.x86_64.files"
+    "${NK_ROOT}/wii/toolchain/devkitpro.aarch64.files")
+if(NOT NOOKERY_DEVKITPRO)
+    set(NOOKERY_DEVKITPRO "$ENV{DEVKITPRO}")
+endif()
+if(NOOKERY_WII_TOOLCHAIN_CHECK STREQUAL "OFF")
+    file(REMOVE "${CMAKE_BINARY_DIR}/toolchain.json")
+    message(STATUS "Toolchain lock: not checked (NOOKERY_WII_TOOLCHAIN_CHECK=OFF)")
+else()
+    execute_process(
+        COMMAND "${Python3_EXECUTABLE}" "${NK_ROOT}/wii/tools/toolchain_check.py" --brief
+                --root "${NOOKERY_DEVKITPRO}" --json "${CMAKE_BINARY_DIR}/toolchain.json"
+        RESULT_VARIABLE _nk_lock_rc
+        OUTPUT_VARIABLE _nk_lock_out
+        ERROR_VARIABLE _nk_lock_out)
+    string(STRIP "${_nk_lock_out}" _nk_lock_out)
+    if(_nk_lock_rc EQUAL 0)
+        message(STATUS "Toolchain lock: ${_nk_lock_out}")
+    elseif(NOOKERY_WII_TOOLCHAIN_CHECK STREQUAL "ERROR")
+        message(FATAL_ERROR "Toolchain lock:\n${_nk_lock_out}\n(python3 wii/tools/toolchain_check.py for the details)")
+    else()
+        message(WARNING "Toolchain lock:\n${_nk_lock_out}\n"
+                        "This build's objects will not be the locked toolchain's, and make_release.py refuses it "
+                        "(python3 wii/tools/toolchain_check.py for the details).")
+    endif()
+endif()
+
 # No unwind tables: nothing here unwinds (the game's C++ has no exceptions)
 add_compile_options(-fno-asynchronous-unwind-tables -fno-unwind-tables)
 # __FILE__ (the game's panics and assertions print it) and the debug information name the sources from the
