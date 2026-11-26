@@ -82,6 +82,41 @@ static int aNPC_think_wander_move_next(u16* arg_data, NPC_ACTOR* nactorx) {
 #define aNPC_LIFE_RIVAL_RANGE 120.0f  /* how close a rival must be to be avoided */
 #define aNPC_LIFE_TOGETHER_DIST 70.0f /* close enough to stand together */
 #define aNPC_LIFE_SIDE_DIST 45.0f     /* where to stop beside a friend */
+#define aNPC_LIFE_STAY_FRAMES (8 * 60)      /* how long friends stand together once they meet */
+#define aNPC_LIFE_COOLDOWN_FRAMES (30 * 60) /* then how long a villager goes its own way */
+
+/*
+ * The frame (plus one; 0 for none) a villager last came to stand by a friend. For a while after, it stays; then for
+ * a while it isn't drawn back to its friends, so it doesn't bounce between a friend and the far side of the acre.
+ */
+static u32 aNPC_life_met_frame[ANIMAL_NUM_MAX];
+
+/* A wait that starts over even when the last act was a wait too (aNPC_chk_request_act only starts an act that
+ * differs from the last; a repeated wait would end at once, and the villager decide again the next frame) */
+static void aNPC_life_wait(NPC_ACTOR* nactorx, u8* act_idx, u8* act_type) {
+    if (nactorx->action.idx == aNPC_ACT_WAIT) {
+        nactorx->action.idx = aNPC_ACT_NONE;
+    }
+
+    *act_idx = aNPC_ACT_WAIT;
+    *act_type = aNPC_ACT_TYPE_DEFAULT;
+}
+
+/* other is already walking (or turning to walk) to a spot beside nactorx */
+static int aNPC_life_coming_to(NPC_ACTOR* other, NPC_ACTOR* nactorx) {
+    xyz_t dst;
+
+    if ((other->action.idx != aNPC_ACT_WALK && other->action.idx != aNPC_ACT_RUN &&
+         other->action.idx != aNPC_ACT_TURN) ||
+        other->action.type != aNPC_ACT_TYPE_TO_POINT || other->action.step == aNPC_ACTION_END_STEP) {
+        return FALSE;
+    }
+
+    dst.x = other->action.move_x;
+    dst.y = nactorx->actor_class.world.position.y;
+    dst.z = other->action.move_z;
+    return search_position_distanceXZ(&dst, &nactorx->actor_class.world.position) < aNPC_LIFE_SIDE_DIST + 25.0f;
+}
 
 /* The nearest friend (or rival) of nactorx within max_dist, on the same level */
 static NPC_ACTOR* aNPC_life_search(NPC_ACTOR* nactorx, int friend_flag, f32 max_dist, f32* dist_p) {
@@ -189,24 +224,59 @@ static int aNPC_life_away_from(NPC_ACTOR* nactorx, NPC_ACTOR* rival_nactorx, u16
 static int aNPC_life_decide(NPC_ACTOR* nactorx, u8* act_idx, u8* act_type, u16* arg_data) {
     NPC_ACTOR* other;
     f32 dist;
+    int idx;
+    u32 now;
+    u32 since = 0;
 
     if (!mNL_IsEnabled() || !aNPC_IS_NRM_NPC(nactorx) || nactorx->think.idx != aNPC_THINK_WANDER) {
         return FALSE;
+    }
+
+    idx = mNL_GetAnimalIdx(nactorx->npc_info.animal);
+    if (idx < 0 || idx >= ANIMAL_NUM_MAX) {
+        return FALSE;
+    }
+
+    now = gamePT->frame_counter;
+    if (aNPC_life_met_frame[idx] != 0) {
+        since = now - (aNPC_life_met_frame[idx] - 1);
+        if (since >= aNPC_LIFE_STAY_FRAMES + aNPC_LIFE_COOLDOWN_FRAMES) {
+            /* (also when the frame counter started over, in another scene) */
+            aNPC_life_met_frame[idx] = 0;
+        }
     }
 
     other = aNPC_life_search(nactorx, FALSE, aNPC_LIFE_RIVAL_RANGE, &dist);
     if (other != NULL && aNPC_life_away_from(nactorx, other, arg_data)) {
         *act_idx = aNPC_ACT_WALK;
     } else {
-        /* Half the time villagers go their own way, so friends drift apart and meet again */
+        if (aNPC_life_met_frame[idx] != 0 && since >= aNPC_LIFE_STAY_FRAMES) {
+            /* stood together a while: its own way now, for a while */
+            return FALSE;
+        }
+
         other = aNPC_life_search(nactorx, TRUE, aNPC_LIFE_FRIEND_RANGE, &dist);
-        if (other == NULL || RANDOM(2) != 0) {
+        if (other == NULL) {
             return FALSE;
         }
 
         if (dist < aNPC_LIFE_TOGETHER_DIST) {
-            *act_idx = aNPC_ACT_WAIT;
-            *act_type = aNPC_ACT_TYPE_DEFAULT;
+            /* together: they stay a while */
+            if (aNPC_life_met_frame[idx] == 0) {
+                aNPC_life_met_frame[idx] = now + 1;
+            }
+            aNPC_life_wait(nactorx, act_idx, act_type);
+            return TRUE;
+        }
+
+        /* Half the time villagers go their own way, so friends drift apart and meet again */
+        if (aNPC_life_met_frame[idx] != 0 || RANDOM(2) != 0) {
+            return FALSE;
+        }
+
+        if (aNPC_life_coming_to(other, nactorx)) {
+            /* the friend is on the way over: wait for them (both walking over, they'd pass each other and collide) */
+            aNPC_life_wait(nactorx, act_idx, act_type);
             return TRUE;
         }
 
