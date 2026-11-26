@@ -343,6 +343,8 @@ set_property(TARGET nookery APPEND PROPERTY LINK_DEPENDS "${NK_WII}/nookery.ld")
 add_custom_command(TARGET nookery POST_BUILD
     COMMAND "${CMAKE_OBJCOPY}" -R .mem2bss "$<TARGET_FILE:nookery>" "${CMAKE_BINARY_DIR}/nookery_dol.elf"
     COMMAND "${ELF2DOL_EXE}" "${CMAKE_BINARY_DIR}/nookery_dol.elf" "${CMAKE_BINARY_DIR}/boot.dol"
+    # (each section a multiple of 32 bytes: Dolphin does not start a DOL whose sections are not)
+    COMMAND Python3::Interpreter "${NK_WII}/tools/dol_align.py" "${CMAKE_BINARY_DIR}/boot.dol"
     BYPRODUCTS "${CMAKE_BINARY_DIR}/nookery_dol.elf" "${CMAKE_BINARY_DIR}/boot.dol"
     COMMENT "Making boot.dol")
 
