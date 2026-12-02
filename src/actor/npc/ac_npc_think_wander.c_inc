@@ -246,9 +246,11 @@ static int aNPC_life_decide(NPC_ACTOR* nactorx, u8* act_idx, u8* act_type, u16* 
         }
     }
 
+    mNL_test_reason[idx] = 0;
     other = aNPC_life_search(nactorx, FALSE, aNPC_LIFE_RIVAL_RANGE, &dist);
     if (other != NULL && aNPC_life_away_from(nactorx, other, arg_data)) {
         *act_idx = aNPC_ACT_WALK;
+        mNL_test_reason[idx] = 1;
     } else {
         if (aNPC_life_met_frame[idx] != 0 && since >= aNPC_LIFE_STAY_FRAMES) {
             /* stood together a while: its own way now, for a while */
@@ -266,6 +268,7 @@ static int aNPC_life_decide(NPC_ACTOR* nactorx, u8* act_idx, u8* act_type, u16* 
                 aNPC_life_met_frame[idx] = now + 1;
             }
             aNPC_life_wait(nactorx, act_idx, act_type);
+            mNL_test_reason[idx] = 3;
             return TRUE;
         }
 
@@ -277,12 +280,14 @@ static int aNPC_life_decide(NPC_ACTOR* nactorx, u8* act_idx, u8* act_type, u16* 
         if (aNPC_life_coming_to(other, nactorx)) {
             /* the friend is on the way over: wait for them (both walking over, they'd pass each other and collide) */
             aNPC_life_wait(nactorx, act_idx, act_type);
+            mNL_test_reason[idx] = 4;
             return TRUE;
         }
 
         if (!aNPC_life_to_friend(nactorx, other, arg_data)) {
             return FALSE;
         }
+        mNL_test_reason[idx] = 2;
 
         *act_idx = aNPC_ACT_WALK;
     }

@@ -64,6 +64,10 @@ extern int mNL_gossip_chance;
 
 /* Tests: only this topic is gossiped about (-1: any); how often rivals make up */
 extern int mNL_test_topic;
+/* For tests: why each villager (Save animals index) last set off or stood still, by aNPC_life_decide: 0 its own
+ * wandering (or town life), 1 away from a rival, 2 to a friend, 3 standing with a friend, 4 waiting for a friend
+ * on the way */
+extern u8 mNL_test_reason[];
 extern int mNL_decide_count;
 extern int mNL_decide_last[3];
 extern int mNL_make_up_chance;

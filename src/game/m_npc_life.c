@@ -41,6 +41,7 @@ static u8 mNL_item_str[mIN_ITEM_NAME_LEN];
 
 int mNL_gossip_chance = mNL_GOSSIP_CHANCE;
 int mNL_test_topic = -1;
+u8 mNL_test_reason[ANIMAL_NUM_MAX];
 int mNL_make_up_chance = mNL_MAKE_UP_CHANCE;
 
 extern int mNL_IsEnabled(void) {

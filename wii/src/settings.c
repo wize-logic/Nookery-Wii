@@ -99,6 +99,8 @@ int g_nk_stub_test = 0;
 int g_nk_life_test = 0;
 /* life_test_topic = N: only gossip topic N (99: each news, fan and moving topic in turn) */
 int g_nk_life_test_topic = -1;
+/* life_test_activity = N: with life_test = 3, villagers do only activity N (m_town_life.h's mTL_ACT_*; 14 the phone) */
+int g_nk_life_test_activity = -1;
 /* Online: the host's town clock, while a guest is in the host's town
  * (wii/src/netgame/nk_netgame.c; src/lb_rtc.c reads it): its game time is
  * the hardware clock plus g_nk_clock_offset, not the save's time_delta */
@@ -166,6 +168,7 @@ static const Key s_keys[] = {
     {"reset_test", &g_nk_reset_test, 0, 3600},
     {"stub_test", &g_nk_stub_test, 0, 1},
     {"life_test_topic", &g_nk_life_test_topic, -1, 99},
+    {"life_test_activity", &g_nk_life_test_activity, -1, 99},
     {"clock_test_skew", &g_nk_clock_test_skew, -864000, 864000},
     {"net_test_public", &g_nk_net_test_public, 0, 1},
 };

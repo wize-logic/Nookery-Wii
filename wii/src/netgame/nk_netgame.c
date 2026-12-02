@@ -634,6 +634,8 @@ static void travel_test(GAME_PLAY* play)
 
 extern int g_nk_life_test;
 extern int g_nk_life_test_topic;
+/* settings.c: life_test = 3's one activity (mTL_ACT_*), -1 for any */
+extern int g_nk_life_test_activity;
 extern int g_nk_crash_test;
 
 /* The topics life_test_topic = 99 goes through, one gossip line each */
@@ -2133,6 +2135,141 @@ static void walk_test(GAME_PLAY* play)
     nk_wii_pad_remote(0, sx, sy, 0, 0, 4);
 }
 
+/* life_test = 3: every villager in the acre, every frame: a move further than walking or running could take it in
+ * one frame ("LIFETEST: JUMP ANY"), with what it was doing, and each turn back on itself within two seconds of
+ * walking off ("LIFETEST: BACK") */
+static void town_test_jumps(GAME_PLAY* play)
+{
+    static xyz_t last[ANIMAL_NUM_MAX];
+    static u8 have[ANIMAL_NUM_MAX];
+    static s16 move_angle[ANIMAL_NUM_MAX];
+    static int moving_frames[ANIMAL_NUM_MAX], still_frames[ANIMAL_NUM_MAX];
+    static int jumps, backs;
+    int i;
+
+    for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+        NPC_ACTOR* npc = town_test_npc(play, i);
+        mTL_villager_c* v = mTL_GetVillager(i);
+        xyz_t* pos;
+        f32 moved;
+        if (npc == NULL || npc->condition_info.hide_flg) {
+            have[i] = 0;
+            continue;
+        }
+        pos = &npc->actor_class.world.position;
+        if (!have[i]) {
+            have[i] = 1;
+            last[i] = *pos;
+            moving_frames[i] = still_frames[i] = 0;
+            continue;
+        }
+        moved = search_position_distanceXZ(pos, &last[i]);
+        if (moved > 6.0f && jumps < 40) {
+            jumps++;
+            nk_wii_log("LIFETEST: JUMP ANY villager %d by %d from %d,%d to %d,%d act %d step %d type %d anim %d speed %d "
+                       "tl state %d act %d think %d\n",
+                       i, (int) moved, (int) last[i].x, (int) last[i].z, (int) pos->x, (int) pos->z, npc->action.idx,
+                       npc->action.step, npc->action.type, npc->draw.animation_id,
+                       (int) (npc->actor_class.speed * 100), v != NULL ? v->state : -1,
+                       v != NULL ? v->activity : -1, npc->think.idx);
+        }
+        if (moved > 0.3f) {
+            s16 angle = search_position_angleY(&last[i], pos);
+            if (moving_frames[i] == 0 && still_frames[i] < 120) {
+                /* off again soon after a stop: which way, against the last way */
+                s16 d = (s16) (angle - move_angle[i]);
+                if ((d > 0x6000 || d < -0x6000) && backs < 60) {
+                    backs++;
+                    nk_wii_log("LIFETEST: BACK villager %d at %d,%d after %d frames still, act %d type %d to %d,%d "
+                               "tl state %d act %d think %d life %d collide %d\n",
+                               i, (int) pos->x, (int) pos->z, still_frames[i], npc->action.idx, npc->action.type,
+                               (int) npc->action.move_x, (int) npc->action.move_z, v != NULL ? v->state : -1,
+                               v != NULL ? v->activity : -1, npc->think.idx, mNL_test_reason[i],
+                               npc->collision.collision_flag);
+                }
+            }
+            move_angle[i] = angle;
+            moving_frames[i]++;
+            still_frames[i] = 0;
+        } else {
+            if (moving_frames[i] > 0) {
+                still_frames[i] = 0;
+            }
+            moving_frames[i] = 0;
+            still_frames[i]++;
+        }
+        last[i] = *pos;
+    }
+}
+
+static int s_watch_after = -1; /* frames since the watched activity ended, or -1 */
+
+/* life_test = 3: the first villager to start an activity near the player is watched until 4 s after it ends:
+ * where it is every 10 frames ("LIFETEST: watch"), and any frame it moves further than walking or running would
+ * take it ("LIFETEST: JUMP"), with its act, step and animation */
+static void town_test_watch(GAME_PLAY* play)
+{
+    static int idx = -1, frames, over;
+    int after = s_watch_after;
+    static xyz_t last;
+    PLAYER_ACTOR* player = GET_PLAYER_ACTOR(play);
+    NPC_ACTOR* npc;
+    mTL_villager_c* v;
+    f32 moved;
+
+    if (idx < 0) {
+        int i;
+        for (i = 0; i < ANIMAL_NUM_MAX; i++) {
+            v = mTL_GetVillager(i);
+            npc = town_test_npc(play, i);
+            if (v != NULL && npc != NULL && v->state == mTL_STATE_DOING &&
+                search_position_distanceXZ(&npc->actor_class.world.position, &player->actor_class.world.position) <
+                    200.0f) {
+                idx = i;
+                last = npc->actor_class.world.position;
+                nk_wii_log("LIFETEST: watching villager %d (%s)\n", i, mTL_GetActivity(v->activity)->name);
+                break;
+            }
+        }
+        return;
+    }
+    npc = town_test_npc(play, idx);
+    v = mTL_GetVillager(idx);
+    if (npc == NULL || v == NULL || after > 480) {
+        if (!over) {
+            nk_wii_log("LIFETEST: watch over\n");
+            over = 1;
+        }
+        return;
+    }
+    frames++;
+    if (after >= 0) {
+        after++;
+    } else if (v->state != mTL_STATE_DOING) {
+        after = 0;
+        /* no more activities: the villager wanders on from where it stood */
+        mTL_test_activity = -1;
+        mTL_start_chance = 0;
+        nk_wii_log("LIFETEST: watched activity over (state %d)\n", v->state);
+    }
+    s_watch_after = after;
+    moved = search_position_distanceXZ(&npc->actor_class.world.position, &last);
+    if (moved > 6.0f) {
+        nk_wii_log("LIFETEST: JUMP villager %d by %d.%d at %d,%d act %d step %d anim %d speed %d\n", idx, (int) moved,
+                   (int) (moved * 10) % 10, (int) npc->actor_class.world.position.x,
+                   (int) npc->actor_class.world.position.z, npc->action.idx, npc->action.step,
+                   npc->draw.animation_id, (int) (npc->actor_class.speed * 100));
+    }
+    if (frames % 10 == 0) {
+        nk_wii_log("LIFETEST: watch %d at %d,%d act %d step %d anim %d frame %d speed %d %s\n", idx,
+                   (int) npc->actor_class.world.position.x, (int) npc->actor_class.world.position.z,
+                   npc->action.idx, npc->action.step, npc->draw.animation_id,
+                   (int) npc->draw.main_animation.keyframe.frame_control.current_frame,
+                   (int) (npc->actor_class.speed * 100), after >= 0 ? "(after)" : "");
+    }
+    last = npc->actor_class.world.position;
+}
+
 static void town_test(GAME_PLAY* play)
 {
     static int field_frames;
@@ -2158,7 +2295,7 @@ static void town_test(GAME_PLAY* play)
     town_test_frame_time(600);
 
     if (!warped) {
-        if (g_nk_life_test >= 4 && field_frames == 2) {
+        if ((g_nk_life_test >= 4 || g_nk_life_test_activity >= 0) && field_frames == 2) {
             /* fine weather, so no umbrellas in the way */
             Common_Set(weather, mEnv_WEATHER_CLEAR);
             Common_Set(weather_intensity, mEnv_WEATHER_INTENSITY_NONE);
@@ -2215,7 +2352,17 @@ static void town_test(GAME_PLAY* play)
     }
 
     if (g_nk_life_test == 3) {
+        town_test_watch(play);
+        town_test_jumps(play);
+    }
+
+    if (g_nk_life_test == 3) {
         const lbRTC_time_c* t = Common_GetPointer(time.rtc_time);
+        if (g_nk_life_test_activity >= 0 && g_nk_life_test_activity < mTL_ACT_NUM && s_watch_after < 0) {
+            /* only this activity, as often as villagers decide anything */
+            mTL_test_activity = g_nk_life_test_activity;
+            mTL_start_chance = 100;
+        }
         if (last_min < 0) {
             /* the town's villagers outside each hour of a simulated day (at half past), on the original
              * schedules and on town life's (m_npc_schedule.c), in today's weather */
