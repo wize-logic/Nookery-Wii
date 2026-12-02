@@ -155,7 +155,7 @@ Once a minute outdoors, the log also says how long frames took.
 
 `wii/tools/crash_report.py log.txt --elf nookery.elf` turns a report's addresses into functions and
 source lines. It needs the symbols of the build that made the log: `build/wii/nookery.elf`, or the
-`.elf.xz` that `make_release.py` writes beside a release zip.
+`.elf.xz` that `make_release.py` keeps for a release (they are not on the Releases page).
 
 ### Known issues
 
@@ -180,9 +180,10 @@ cmake --build --preset wii            # build/wii/boot.dol, and nookery.elf with
 python3 wii/tools/make_release.py     # build/release/nookery-wii-vX.Y.Z.zip
 ```
 
-`make_release.py` also writes the build's symbols beside the zip (`nookery-wii-vX.Y.Z-BUILD.elf.xz`):
-keep them with the release, for crash reports. Commit before building a release, so its build id is
-a commit's. It refuses a build whose toolchain is not the locked one (`--allow-unlocked` overrides).
+The zip is the release's only download. `make_release.py` also writes the build's symbols
+(`nookery-wii-vX.Y.Z-BUILD.elf.xz`) to `~/nookery-wii-symbols` (`--symbols DIR` for elsewhere), not
+beside the zip: keep them, one per release, for its crash reports, but don't attach them to the release.
+Commit before building a release, so its build id is a commit's. It refuses a build whose toolchain is not the locked one (`--allow-unlocked` overrides).
 
 The version is `wii/release/apps/nookery/meta.xml`'s. `-DNOOKERY_WII_NET=OFF` builds without online
 play.

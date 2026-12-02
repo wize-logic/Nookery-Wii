@@ -8,11 +8,11 @@ the ELF (the build id: the commit, "-modified" when files differed from it), and
 addr2line on the addresses.
 
   wii/tools/crash_report.py log.txt
-  wii/tools/crash_report.py log-1.txt --elf build/release/nookery-wii-v1.1.0-1a2b3c4d5e.elf.xz
+  wii/tools/crash_report.py log-1.txt --elf ~/nookery-wii-symbols/nookery-wii-v1.1.0-1a2b3c4d5e.elf.xz
 
 The ELF must be the very build that made the log: build/wii/nookery.elf for a local build,
-or the symbols file make_release.py keeps next to a release zip (an .elf.xz is unpacked to a
-temporary file).
+or the symbols file make_release.py keeps for a release, in ~/nookery-wii-symbols by default (an
+.elf.xz is unpacked to a temporary file).
 """
 
 import argparse
