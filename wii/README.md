@@ -215,7 +215,9 @@ Test keys in `settings.ini`:
 | `walk_test` | 1: the player walks a round of the town's acres by itself, with the actors, memory, disc reads and frame times logged; 2: also stops in each acre for a screenshot |
 | `narrow_items_test` | Trees and flowers for the nearest four acres only, as without borderless acres (to compare) |
 
-The lobby server has its own test: `python3 wii/server/tests/test_lobby.py`.
+The lobby server has its own test: `python3 wii/server/tests/test_lobby.py`, and the analog triggers'
+rest (what keeps a resting trigger from running the player) one on the PC:
+`cc -std=c99 -I wii/src -o /tmp/trigger_rest_test wii/tests/trigger_rest_test.c && /tmp/trigger_rest_test`.
 
 ## Source layout
 

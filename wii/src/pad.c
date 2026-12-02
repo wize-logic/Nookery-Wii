@@ -12,6 +12,7 @@
 
 #include "nk_wii.h"
 #include "ogc_bridge.h"
+#include "trigger_rest.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -183,15 +184,11 @@ static u32 classic_ports(PADStatus* status)
 
 static PADStatus s_last0; /* controller 1 as last read */
 
-/* The analog triggers from where each one rests. The game takes any trigger
- * above 0 (after PADClamp's 30) for L or R held (contreaddata.c), and L or R
- * held runs: a Classic Controller's triggers (0-31, scaled to 255) and a
- * worn or third-party GameCube controller's rest above that, and the player
- * always ran on a real Wii. A GameCube measures each controller's rest when
- * it is connected (its origin) and reads from there; this keeps the lowest
- * value each trigger has shown since its controller came, and reads from it. */
-static u8 s_trigger_rest[4][2];
-static u8 s_trigger_seen[4];
+/* The analog triggers from where each one rests (trigger_rest.h): a Classic
+ * Controller's triggers (0-31, scaled to 255) and a worn or third-party
+ * GameCube controller's rest above 0, which the game takes for L or R held,
+ * and the player always ran on a real Wii. */
+static TriggerRest s_trigger_rest[4][2];
 
 static void triggers_from_rest(PADStatus* status)
 {
@@ -199,24 +196,13 @@ static void triggers_from_rest(PADStatus* status)
         PADStatus* pad = &status[chan];
         if (pad->err != PAD_ERR_NONE) {
             if (pad->err == PAD_ERR_NO_CONTROLLER) {
-                s_trigger_seen[chan] = 0;
+                trigger_rest_reset(&s_trigger_rest[chan][0]);
+                trigger_rest_reset(&s_trigger_rest[chan][1]);
             }
             continue;
         }
-        u8* value[2] = {&pad->triggerLeft, &pad->triggerRight};
-        for (int t = 0; t < 2; t++) {
-            u8* rest = &s_trigger_rest[chan][t];
-            if (!s_trigger_seen[chan] || *value[t] < *rest) {
-                *rest = *value[t];
-            }
-            /* (a trigger clicked all the way is 255 from the Classic
-             * Controller: kept, whatever the rest) */
-            if (*value[t] != 255) {
-                int v = (int) *value[t] - (int) *rest;
-                *value[t] = (u8) (v < 0 ? 0 : v);
-            }
-        }
-        s_trigger_seen[chan] = 1;
+        pad->triggerLeft = trigger_rest_read(&s_trigger_rest[chan][0], pad->triggerLeft);
+        pad->triggerRight = trigger_rest_read(&s_trigger_rest[chan][1], pad->triggerRight);
     }
 }
 
