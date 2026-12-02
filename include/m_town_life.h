@@ -165,6 +165,8 @@ typedef struct {
     s16 last_dist;    /* distance to the spot at the last walk toward it */
     s8 throw_at;      /* a snowball thrown at this group member (Save animals index), or -1 */
     s16 throw_frames; /* frames until it lands */
+    f32 rest;         /* a one-shot animation done: frames left in its rest pose before it plays again, or 0 */
+    f32 mouth;        /* frames left moving its mouth, for a speech bubble it said */
 } mTL_villager_c;
 
 /*

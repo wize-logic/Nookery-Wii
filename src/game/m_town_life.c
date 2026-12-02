@@ -63,7 +63,7 @@ const mTL_activity_c mTL_activity_table[mTL_ACT_NUM] = {
                      { 2, 1, 1, 1, 1, 1 },  6, 20,  mTL_WEATHER_ANY,   mTL_SEASON_ANY,     6, 12 },
     { "look_around", aNPC_ANIM_KYORO1,         aNPC_SUB_ANIM_NONE,  mTL_PROP_NONE, mTL_PLACE_ANYWHERE, mTL_LINE_NONE, mTL_EFFECT_NONE,
                      { 1, 1, 1, 1, 1, 1 },  0, 24,  mTL_WEATHER_ANY,   mTL_SEASON_ANY,     4,  8 },
-    { "phone",       aNPC_ANIM_KEITAI_TALK1,   aNPC_SUB_ANIM_NONE,  TOOL_KEITAI,   mTL_PLACE_ANYWHERE, mTL_LINE_PHONE, mTL_EFFECT_NONE,
+    { "phone",       aNPC_ANIM_KEITAI_TALK2,   aNPC_SUB_ANIM_NONE,  TOOL_KEITAI,   mTL_PLACE_ANYWHERE, mTL_LINE_PHONE, mTL_EFFECT_NONE,
                      { 1, 3, 0, 1, 0, 3 },  9, 23,  mTL_WEATHER_DRY,   mTL_SEASON_ANY,    10, 20 },
     { "cheer",       aNPC_ANIM_BANZAI1,        aNPC_SUB_ANIM_NONE,  mTL_PROP_NONE, mTL_PLACE_ANYWHERE, mTL_LINE_DANCE, mTL_EFFECT_NONE,
                      { 0, 2, 0, 2, 0, 0 },  8, 20,  mTL_WEATHER_CLEAR, mTL_SEASON_ANY,     3,  6 },

@@ -82,6 +82,40 @@ static NPC_ACTOR* aNPC_tl_find_actor_act(int idx) {
     return NULL;
 }
 
+/* A speech bubble (mTL_Bark), with the speaker's mouth moving while it shows */
+static int aNPC_tl_say(NPC_ACTOR* nactorx, mTL_villager_c* v, int idx, int topic, int a_idx, int b_idx) {
+    if (!mTL_Bark(idx, topic, a_idx, b_idx)) {
+        return FALSE;
+    }
+    v->mouth = 90.0f;
+    return TRUE;
+}
+
+/* Each frame: the mouth of a villager saying a bubble moves (aNPC_tex_anm_ctrl's talking pattern) */
+static void aNPC_tl_mouth(NPC_ACTOR* nactorx, mTL_villager_c* v) {
+    if (v->mouth > 0.0f) {
+        v->mouth -= (f32)gamePT->graph->dt_num_60fps_frames;
+        nactorx->talk_info.kutipaku_timer = 8.0f;
+    }
+}
+
+/* A one-shot animation (it stops at its end) */
+static int aNPC_tl_oneshot(int anim) {
+    return aNPC_animeTable[anim].anim_p->mode == cKF_FRAMECONTROL_STOP;
+}
+
+/* Between one-shot plays: the pose to rest in, sitting or standing as the animation is */
+static int aNPC_tl_rest_anim(int anim) {
+    switch (anim) {
+        case aNPC_ANIM_SITDOWN_DRINK1:
+        case aNPC_ANIM_SITDOWN_CLAP1:
+        case aNPC_ANIM_SITDOWN_WAIT1:
+            return aNPC_ANIM_SITDOWN_WAIT1;
+        default:
+            return aNPC_ANIM_WAIT1;
+    }
+}
+
 /* In a group: the talking member speaks, the others listen and sometimes react */
 static void aNPC_tl_chat(NPC_ACTOR* nactorx, mTL_villager_c* v, int idx) {
     static const u8 talk_anim[] = { aNPC_ANIM_SMILE1, aNPC_ANIM_HAPPY1, aNPC_ANIM_HIRAMEKI1, aNPC_ANIM_KIDUKU1 };
@@ -107,7 +141,7 @@ static void aNPC_tl_chat(NPC_ACTOR* nactorx, mTL_villager_c* v, int idx) {
                 }
             }
             anim = aNPC_ANIM_TAMANAGE1;
-            mTL_Bark(idx, mTL_BARK_SNOW, -1, -1);
+            aNPC_tl_say(nactorx, v, idx, mTL_BARK_SNOW, -1, -1);
         } else if (speaker == idx) {
             int a_idx;
             int b_idx;
@@ -117,11 +151,11 @@ static void aNPC_tl_chat(NPC_ACTOR* nactorx, mTL_villager_c* v, int idx) {
                 topic = mTL_BARK_STARS;
             }
             anim = talk_anim[RANDOM(ARRAY_COUNT(talk_anim))];
-            mTL_Bark(idx, topic, a_idx, b_idx);
+            aNPC_tl_say(nactorx, v, idx, topic, a_idx, b_idx);
         } else if (RANDOM(100) < 35) {
             anim = react_anim[RANDOM(ARRAY_COUNT(react_anim))];
             if (RANDOM(2) == 0) {
-                mTL_Bark(idx, mTL_BARK_LAUGH, -1, -1);
+                aNPC_tl_say(nactorx, v, idx, mTL_BARK_LAUGH, -1, -1);
             }
         }
         nactorx->draw.animation_id = -1;
@@ -150,6 +184,11 @@ static void aNPC_tl_chat(NPC_ACTOR* nactorx, mTL_villager_c* v, int idx) {
 }
 
 static void aNPC_tl_start_anim(NPC_ACTOR* nactorx, const mTL_activity_c* a) {
+    mTL_villager_c* v = aNPC_tl_get(nactorx);
+
+    if (v != NULL) {
+        v->rest = 0.0f;
+    }
     aNPC_setupAction(nactorx, aNPC_ACTION_TYPE_WAIT);
     nactorx->draw.sub_anim_type = a->sub_anim;
     aNPC_Animation_init((ACTOR*)nactorx, a->anim, FALSE);
@@ -165,6 +204,7 @@ static void aNPC_act_town_life_main_proc(NPC_ACTOR* nactorx, GAME_PLAY* play) {
     }
 
     a = mTL_GetActivity(v->activity);
+    aNPC_tl_mouth(nactorx, v);
     switch (nactorx->action.step) {
         case aNPC_ACT_TL_STEP_TURN:
             nactorx->movement.mv_angl = v->angle;
@@ -197,7 +237,8 @@ static void aNPC_act_town_life_main_proc(NPC_ACTOR* nactorx, GAME_PLAY* play) {
             }
             if ((play->game.frame_counter % 120) == (idx_frame_offset(nactorx) % 120) && RANDOM(3) == 0) {
                 /* now and then, a word about it to anyone nearby */
-                mTL_Bark(mNL_GetAnimalIdx(nactorx->npc_info.animal), mTL_ActivityBark(v->activity), -1, -1);
+                aNPC_tl_say(nactorx, v, mNL_GetAnimalIdx(nactorx->npc_info.animal), mTL_ActivityBark(v->activity), -1,
+                            -1);
             }
             if (a->effect == mTL_EFFECT_SPLASH && (play->game.frame_counter % 20) == 0 && eEC_CLIP != NULL) {
                 /* splashing in the puddles */
@@ -209,11 +250,20 @@ static void aNPC_act_town_life_main_proc(NPC_ACTOR* nactorx, GAME_PLAY* play) {
                 /* a slow turn, looking up at the sky */
                 v->angle += 0x0C00;
             }
-            if (nactorx->draw.main_animation_state == cKF_STATE_STOPPED) {
-                /* a one-shot animation: again, from its start */
-                nactorx->draw.animation_id = -1;
-                aNPC_Animation_init((ACTOR*)nactorx, a->anim, FALSE);
-                v->repeats++;
+            if (v->rest > 0.0f) {
+                /* resting after a one-shot animation; then it plays again, from its start */
+                v->rest -= (f32)gamePT->graph->dt_num_60fps_frames;
+                if (v->rest <= 0.0f) {
+                    v->rest = 0.0f;
+                    nactorx->draw.animation_id = -1;
+                    aNPC_Animation_init((ACTOR*)nactorx, a->anim, FALSE);
+                    v->repeats++;
+                }
+            } else if (nactorx->draw.main_animation_state == cKF_STATE_STOPPED && aNPC_tl_oneshot(a->anim)) {
+                /* a one-shot animation done: a moment in a resting pose (sitting or standing, as it was) before
+                 * the next, rather than straight back to its first frame, which looked like a stutter */
+                aNPC_Animation_init((ACTOR*)nactorx, aNPC_tl_rest_anim(a->anim), FALSE);
+                v->rest = 90.0f + RANDOM_F(120.0f);
                 v->oneshot = TRUE;
             } else if (nactorx->draw.main_animation_state == cKF_STATE_CONTINUE) {
                 v->repeats++;
